@@ -331,9 +331,15 @@ const Envelope = ({ link, t, star, idx }) => {
 		if (open) return;
 		buzz([8, 30, 12]);
 		setOpen(true);
-		setTimeout(() => { window.location.href = link.url; }, 820);
-		setTimeout(() => setOpen(false), 2600);
+		setTimeout(() => { window.location.href = link.url; }, 380);
+		setTimeout(() => setOpen(false), 1400);
 	};
+	// si la persona vuelve con "atrás", el sobre aparece cerrado otra vez
+	useEffect(() => {
+		const reset = () => setOpen(false);
+		window.addEventListener("pageshow", reset);
+		return () => window.removeEventListener("pageshow", reset);
+	}, []);
 	return (
 		<a href={link.url} onClick={go} className={`bo-env ${star ? "star" : ""} ${open ? "open" : ""}`} style={{ "--i": idx }} rel="noreferrer">
 			<span className="bo-env-letter" aria-hidden="true"><em>{t.opening}</em></span>
