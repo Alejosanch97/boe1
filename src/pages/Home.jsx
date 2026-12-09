@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import "../Styles/home.css";
+import { Lookbook, AgeGate, productCount } from "../boe/Lookbook";
 
 /* ════════════════════════════════════════════════════════════════
    BOÉ-1 LADY — Linktree "Teninle başlayan hikâye"
@@ -43,6 +44,26 @@ const T = {
 			wa: ["WhatsApp", "Beden ve sipariş soruları"],
 		},
 		fav: "Favori",
+		newCta: "Yeni koleksiyonu gör",
+		lookK: "Koleksiyon",
+		lookT: ["Yeni", "gelenler"],
+		lookN: "Bir parçaya dokun, hikâyesini izle",
+		photos: (n) => `${n} fotoğraf`,
+		piece: "Parça",
+		veil: "Görmek için dokun",
+		gateT: "Yalnızca 18 yaş ve üzeri",
+		gateP: "Bu bölüm iç giyim fotoğrafları içerir. Devam etmek için 18 yaşından büyük olduğunu onayla.",
+		gateYes: "18 yaşından büyüğüm",
+		gateNo: "Geri dön",
+		size: "Beden",
+		pickSize: "Önce bedenini seç",
+		order: "Instagram'dan sipariş ver",
+		orderNote: "Mesajın otomatik kopyalanır; DM'e yapıştırıp göndermen yeterli.",
+		copied: "Mesaj kopyalandı · DM'e yapıştır",
+		msg: (n, name, s) => `Merhaba BOÉ-1 ✨ N° ${n} (${name}) ürününü ${s} beden olarak sipariş etmek istiyorum.`,
+		close: "Kapat",
+		dockCol: "Koleksiyon",
+		viewTy: "Trendyol'da gör",
 		fitK: "Beden bulucu",
 		fitT: ["Bedenini", "bul"],
 		fitN: "Mezurayı kaydır",
@@ -92,6 +113,26 @@ const T = {
 			wa: ["WhatsApp", "Size and order questions"],
 		},
 		fav: "Favourite",
+		newCta: "See the new collection",
+		lookK: "Collection",
+		lookT: ["New", "arrivals"],
+		lookN: "Tap a piece to watch its story",
+		photos: (n) => `${n} photos`,
+		piece: "Piece",
+		veil: "Tap to view",
+		gateT: "18 and over only",
+		gateP: "This section contains lingerie photos. Please confirm you are over 18 to continue.",
+		gateYes: "I'm over 18",
+		gateNo: "Go back",
+		size: "Size",
+		pickSize: "Pick your size first",
+		order: "Order on Instagram",
+		orderNote: "Your message is copied automatically; just paste it in the DM and send.",
+		copied: "Message copied · paste it in the DM",
+		msg: (n, name, s) => `Hello BOÉ-1 ✨ I'd like to order N° ${n} (${name}) in size ${s}.`,
+		close: "Close",
+		dockCol: "Collection",
+		viewTy: "View on Trendyol",
 		fitK: "Size finder",
 		fitT: ["Find your", "size"],
 		fitN: "Slide the tape",
@@ -331,7 +372,7 @@ const Envelope = ({ link, t, star, idx }) => {
 		if (open) return;
 		buzz([8, 30, 12]);
 		setOpen(true);
-		setTimeout(() => { window.location.href = link.url; }, 380);
+		setTimeout(() => { if (link.action) link.action(); else window.location.href = link.url; }, 380);
 		setTimeout(() => setOpen(false), 1400);
 	};
 	// si la persona vuelve con "atrás", el sobre aparece cerrado otra vez
@@ -377,6 +418,8 @@ export const Home = () => {
 	const [bust, setBust] = useState(90);
 	const [dock, setDock] = useState(false);
 	const [toast, setToast] = useState("");
+	const [adult, setAdult] = useState(() => { try { return sessionStorage.getItem("boe-18") === "1"; } catch { return false; } });
+	const [gate, setGate] = useState(null); // función a ejecutar si confirma 18+
 	const timers = useRef([]);
 	const heroRef = useRef(null);
 	const finalRef = useRef(null);
@@ -440,9 +483,24 @@ export const Home = () => {
 		} catch { /* cancelado */ }
 	};
 
+	const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(""), 2600); };
+	const scrollToCollection = () => document.getElementById("koleksiyon")?.scrollIntoView({ behavior: "smooth", block: "start" });
+	const askVerify = (then) => setGate(() => then);
+	const goCollection = () => {
+		if (adult) return scrollToCollection();
+		askVerify(scrollToCollection);
+	};
+	const confirmAdult = () => {
+		try { sessionStorage.setItem("boe-18", "1"); } catch { /* ok */ }
+		setAdult(true);
+		const then = gate;
+		setGate(null);
+		setTimeout(() => then?.(), 60);
+	};
+
 	const links = [
 		{ key: "shop", url: TRENDYOL, icon: "bag", star: true },
-		{ key: "new", url: TRENDYOL, icon: "spark" },
+		{ key: "new", url: "#koleksiyon", icon: "spark", action: () => goCollection() },
 		{ key: "ig", url: INSTAGRAM, icon: "instagram" },
 		{ key: "love", url: INSTAGRAM, icon: "heart" },
 		...(WHATSAPP ? [{ key: "wa", url: `https://wa.me/${WHATSAPP}`, icon: "whatsapp" }] : []),
@@ -473,6 +531,11 @@ export const Home = () => {
 					<Wordmark />
 					<p className="bo-tag" key={`tag-${lang}`}>{t.tagline}</p>
 					<p className="bo-hero-sub" key={`sub-${lang}`}>{t.heroSub}</p>
+					{productCount > 0 && (
+						<button type="button" className="bo-hero-cta" onClick={goCollection}>
+							<span>{t.newCta}</span><em>18+</em><i aria-hidden="true">↓</i>
+						</button>
+					)}
 				</div>
 
 				<Seal text={t.seal} key={`seal-${lang}`} />
@@ -496,6 +559,18 @@ export const Home = () => {
 						{links.map((l, k) => <Envelope key={l.key} link={l} t={t} star={l.star} idx={k} />)}
 					</div>
 				</section>
+
+				{/* ═══ YENİ GELENLER (lookbook 18+) ═══ */}
+				{productCount > 0 && (
+					<section className="bo-sec bo-look" id="koleksiyon">
+						<header className="bo-sh" data-in>
+							<span className="bo-sh-k">{t.lookK} · 18+</span>
+							<h2>{t.lookT[0]} <em>{t.lookT[1]}</em></h2>
+							<p>{t.lookN}</p>
+						</header>
+						<Lookbook t={t} lang={lang} verified={adult} askVerify={askVerify} onToast={showToast} />
+					</section>
+				)}
 
 				{/* ═══ BEDEN BULUCU ═══ */}
 				<section className="bo-sec">
@@ -582,12 +657,21 @@ export const Home = () => {
 				</section>
 			</main>
 
-			{/* ═══ BOTÓN FLOTANTE ═══ */}
-			<a className={`bo-dock ${dock ? "on" : ""}`} href={TRENDYOL} target="_blank" rel="noreferrer" aria-hidden={!dock} tabIndex={dock ? 0 : -1}>
-				<span className="bo-dock-dot" />
-				<span>{t.dock}</span>
-				<i><Icon name="bag" size={18} /></i>
-			</a>
+			{/* ═══ BOTÓN FLOTANTE: colección + Trendyol ═══ */}
+			<div className={`bo-dock ${dock ? "on" : ""}`} aria-hidden={!dock}>
+				{productCount > 0 && (
+					<button type="button" className="bo-dock-col" onClick={goCollection} tabIndex={dock ? 0 : -1}>
+						<span className="bo-dock-dot" />
+						<span>{t.dockCol}</span><em>18+</em>
+					</button>
+				)}
+				<a className="bo-dock-shop" href={TRENDYOL} target="_blank" rel="noreferrer" tabIndex={dock ? 0 : -1}>
+					<span>Trendyol</span>
+					<i><Icon name="bag" size={18} /></i>
+				</a>
+			</div>
+
+			{gate && <AgeGate t={t} onYes={confirmAdult} onNo={() => setGate(null)} />}
 
 			{/* ═══ CAMBIO DE TELA ═══ */}
 			{wipe && (
