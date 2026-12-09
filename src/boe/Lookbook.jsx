@@ -19,11 +19,12 @@ const STORY_MS = 5200;
 // 👉 Datos de cada producto, por NÚMERO DE ARCHIVO (ej. 10 = 10.jpg, 10,1.jpg…).
 //    El número que se ve en la página es siempre seguido (1, 2, 3…), aunque borres archivos.
 //    price y url son opcionales: si no están, no se muestran.
+//    oneSize: true → talla única (Tek Ebat) en vez de S · M · L · XL.
 const TY = "https://www.trendyol.com/boe1lady/";
 export const PRODUCT_INFO = {
-	1: { tr: "Kırmızı Saten Fiyonklu 'LOVE' Aksesuar Detaylı Tül İç Çamaşırı", en: "Red Tulle Lingerie with Satin Bows & 'LOVE' Charm", price: "699 TL", url: TY + "kirmizi-saten-fiyonklu-love-aksesuar-detayli-tul-ic-camasiri-p-1266654579" },
+	1: { oneSize: true, tr: "Kırmızı Saten Fiyonklu 'LOVE' Aksesuar Detaylı Tül İç Çamaşırı", en: "Red Tulle Lingerie with Satin Bows & 'LOVE' Charm", price: "699 TL", url: TY + "kirmizi-saten-fiyonklu-love-aksesuar-detayli-tul-ic-camasiri-p-1266654579" },
 	2: { tr: "Siyah 5 Parça Zincir Detaylı Dantelli Jartiyer Takımı", en: "Black 5-Piece Lace Garter Set with Chain Details", price: "2.199 TL", url: TY + "siyah-5-parca-zincir-detayli-dantelli-jartiyer-takimi-p-1255179180" },
-	3: { tr: "Kırmızı-Beyaz Tüy Detaylı Ponponlu İçi Külotlu Etek", en: "Red & White Feather-Trim Pompom Skirt with Built-in Briefs", price: "699 TL", url: TY + "kirmizi-beyaz-tuy-detayli-ponponlu-ici-kulotlu-etek-p-1266644549" },
+	3: { oneSize: true, tr: "Kırmızı-Beyaz Tüy Detaylı Ponponlu İçi Külotlu Etek", en: "Red & White Feather-Trim Pompom Skirt with Built-in Briefs", price: "699 TL", url: TY + "kirmizi-beyaz-tuy-detayli-ponponlu-ici-kulotlu-etek-p-1266644549" },
 	4: { tr: "Leopar Desenli Uzun Sabahlık – Siyah Çiçek Aplikeli", en: "Long Leopard Robe with Black Floral Appliqué", price: "2.699 TL", url: TY + "leopar-desenli-uzun-sabahlik-siyah-cicek-aplikeli-ozel-tasarim-p-1262326270" },
 	5: { tr: "Siyah Floral Dantel Transparan Maxi Gecelik", en: "Black Floral Lace Sheer Maxi Nightgown", price: "1.999 TL", url: TY + "siyah-floral-dantel-transparan-maxi-gecelik-p-1255327153" },
 	6: { tr: "Siyah Leopar Desenli Transparan Dantel Tulum – Sırt Dekolteli", en: "Black Leopard Sheer Lace Bodysuit with Open Back", price: "1.199 TL", url: TY + "siyah-leopar-desenli-transparan-dantel-tulum-sirt-dekolteli-ozel-tasarim-p-1263583039" },
@@ -73,10 +74,16 @@ const Story = ({ index, onIndex, onClose, t, lang, onToast }) => {
 	const touch = useRef(null);
 	const holdTimer = useRef(null);
 
-	useEffect(() => { setPhoto(0); setSize(null); }, [index]);
+	const one = !!p.info.oneSize;
+	useEffect(() => { setPhoto(0); setSize(PRODUCTS[index].info.oneSize ? t.oneSize : null); }, [index, t.oneSize]);
 
-	// precarga las fotos de este producto
-	useEffect(() => { p.photos.forEach((u) => { const i = new Image(); i.src = u; }); }, [p]);
+	// precarga las fotos de este producto y la portada del siguiente
+	useEffect(() => {
+		const list = [...p.photos, PRODUCTS[index + 1]?.photos[0]].filter(Boolean);
+		list.forEach((u) => { const i = new Image(); i.decoding = "async"; i.src = u; });
+	}, [p, index]);
+	const [ready, setReady] = useState(false);
+	useEffect(() => { setReady(false); }, [index, photo]);
 
 	// bloquear el scroll de la página mientras el visor está abierto
 	useEffect(() => {
@@ -137,7 +144,18 @@ const Story = ({ index, onIndex, onClose, t, lang, onToast }) => {
 	return (
 		<div className={`lb-story ${paused ? "paused" : ""}`} role="dialog" aria-modal="true" aria-label={productName(p, lang, t)}>
 			<div className="lb-stage" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { clearTimeout(holdTimer.current); touch.current = null; setPaused(false); }}>
-				<img key={`${p.id}-${photo}`} className="lb-photo" src={p.photos[photo]} alt={`${productName(p, lang, t)} — ${photo + 1}/${p.photos.length}`} draggable={false} />
+				<span className={`lb-loading ${ready ? "done" : ""}`} aria-hidden="true"><b>BOÉ-1</b></span>
+				<img
+					key={`${p.id}-${photo}`}
+					className={`lb-photo ${ready ? "ok" : ""}`}
+					src={p.photos[photo]}
+					alt={`${productName(p, lang, t)} — ${photo + 1}/${p.photos.length}`}
+					draggable={false}
+					decoding="async"
+					ref={(el) => { if (el && el.complete && el.naturalWidth > 0 && !ready) setReady(true); }}
+					onLoad={() => setReady(true)}
+					onError={() => setReady(true)}
+				/>
 				<div className="lb-shade" aria-hidden="true" />
 			</div>
 
@@ -145,7 +163,7 @@ const Story = ({ index, onIndex, onClose, t, lang, onToast }) => {
 				<div className="lb-bars">
 					{p.photos.map((_, i) => (
 						<span key={i} className={i < photo ? "done" : ""}>
-							{i === photo && <i key={`${p.id}-${photo}`} style={{ animationDuration: `${STORY_MS}ms` }} onAnimationEnd={next} />}
+							{i === photo && <i key={`${p.id}-${photo}`} className={ready ? "" : "hold"} style={{ animationDuration: `${STORY_MS}ms` }} onAnimationEnd={next} />}
 						</span>
 					))}
 				</div>
@@ -160,14 +178,14 @@ const Story = ({ index, onIndex, onClose, t, lang, onToast }) => {
 				<div className={`lb-sizes ${shake ? "shake" : ""}`}>
 					<span>{size ? t.size : t.pickSize}</span>
 					<div role="radiogroup" aria-label={t.size}>
-						{SIZES.map((z) => (
-							<button key={z} type="button" role="radio" aria-checked={size === z} className={size === z ? "on" : ""} onClick={() => { buzz(8); setSize(z); }}>{z}</button>
+						{(one ? [t.oneSize] : SIZES).map((z) => (
+							<button key={z} type="button" role="radio" aria-checked={size === z} className={`${size === z ? "on" : ""} ${one ? "one" : ""}`} onClick={() => { buzz(8); setSize(z); }}>{z}</button>
 						))}
 					</div>
 				</div>
 				<button type="button" className="lb-order" onClick={order}>
 					<IgIcon size={20} />
-					<span>{t.order}{size ? ` · ${size}` : ""}</span>
+					<span>{t.order}{size && !one ? ` · ${size}` : ""}</span>
 				</button>
 				<div className="lb-extra">
 					{p.info.price && <span className="lb-price">{p.info.price}</span>}
@@ -181,9 +199,44 @@ const Story = ({ index, onIndex, onClose, t, lang, onToast }) => {
 	);
 };
 
+/* ═══════════════ FOTO CON CARGA SUAVE ═══════════════ */
+// Muestra un brillo de carga hasta que la foto está lista; nunca se queda en blanco.
+const Photo = ({ src, className = "", alt = "", eager = false }) => {
+	const ref = useRef(null);
+	const [ok, setOk] = useState(false);
+	useEffect(() => {
+		setOk(false);
+		const img = ref.current;
+		if (img && img.complete && img.naturalWidth > 0) setOk(true); // ya estaba en caché
+	}, [src]);
+	return (
+		<img
+			ref={ref}
+			src={src}
+			alt={alt}
+			className={`${className} ${ok ? "ok" : ""}`}
+			loading={eager ? "eager" : "lazy"}
+			decoding="async"
+			draggable={false}
+			onLoad={() => setOk(true)}
+			onError={() => setOk(true)}
+		/>
+	);
+};
+
 /* ═══════════════ SECCIÓN ═══════════════ */
 export const Lookbook = ({ t, lang, verified, askVerify, onToast }) => {
 	const [open, setOpen] = useState(null);
+
+	// al confirmar 18+, precarga en segundo plano las portadas y la 2.ª foto de cada producto
+	useEffect(() => {
+		if (!verified) return;
+		const id = setTimeout(() => {
+			PRODUCTS.forEach((p) => p.photos.slice(0, 2).forEach((u) => { const i = new Image(); i.decoding = "async"; i.src = u; }));
+		}, 400);
+		return () => clearTimeout(id);
+	}, [verified]);
+
 	if (!PRODUCTS.length) return null;
 	const tap = (i) => {
 		buzz(10);
@@ -192,11 +245,11 @@ export const Lookbook = ({ t, lang, verified, askVerify, onToast }) => {
 	};
 	return (
 		<>
-			<div className={`lb-grid ${verified ? "" : "veiled"}`} data-in>
+			<div className={`lb-grid ${verified ? "" : "veiled"}`}>
 				{PRODUCTS.map((p, i) => (
 					<button key={p.id} type="button" className="lb-card" style={{ "--i": i }} onClick={() => tap(i)} aria-label={productName(p, lang, t)}>
 						<span className="lb-arch">
-							<img src={p.photos[0]} alt="" loading="lazy" draggable={false} />
+							<Photo src={p.photos[0]} eager={i < 4} />
 							<span className="lb-count">{t.photos(p.photos.length)}</span>
 							{!verified && <span className="lb-veil" aria-hidden="true"><b>18+</b><small>{t.veil}</small></span>}
 						</span>
